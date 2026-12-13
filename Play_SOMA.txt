@@ -1,0 +1,51 @@
+: << 'CMDBLOCK'
+@echo off
+setlocal
+set "USB=%~dp0"
+set "SHARED=%USB%Saves"
+set "WIN_SAVE=%USB%PortableData\Win\Documents\My Games\Soma"
+set "CFG=%WIN_SAVE%\Main\PortableUser_user_settings.cfg"
+
+if not exist "%SHARED%" mkdir "%SHARED%"
+if not exist "%WIN_SAVE%" mkdir "%WIN_SAVE%"
+
+:: Sync shared saves into Windows profile before launch
+xcopy "%SHARED%\*" "%WIN_SAVE%\" /E /I /Y /Q >nul 2>&1
+
+:: Automatically enable F9/F10 Quicksave & Quickload if config exists
+if exist "%CFG%" (
+    powershell -NoProfile -Command "(Get-Content '%CFG%') -replace 'AllowQuickSave=\"false\"', 'AllowQuickSave=\"true\"' -replace 'DebugMode=\"false\"', 'DebugMode=\"true\"' | Set-Content '%CFG%'"
+)
+
+:: Launch Windows SOMA with unified user profile
+set "USERPROFILE=%USB%PortableData\Win"
+start "" /wait "%USB%SOMA_Win\Soma.exe" -user PortableUser
+
+:: Sync updated saves back to shared folder after exit
+xcopy "%WIN_SAVE%\*" "%SHARED%\" /E /I /Y /Q >nul 2>&1
+exit /b
+CMDBLOCK
+
+#!/bin/bash
+USB="$(cd "$(dirname "$0")" && pwd)"
+SHARED="$USB/Saves"
+MAC_SAVE="$USB/PortableData/Mac/Library/Application Support/Frictional Games/SOMA"
+CFG="$MAC_SAVE/Main/PortableUser_user_settings.cfg"
+
+mkdir -p "$SHARED"
+mkdir -p "$MAC_SAVE"
+
+# Sync shared saves into Mac profile before launch
+cp -R "$SHARED/"* "$MAC_SAVE/" 2>/dev/null
+
+# Automatically enable F9/F10 Quicksave & Quickload if config exists
+if [ -f "$CFG" ]; then
+    sed -i '' 's/AllowQuickSave="false"/AllowQuickSave="true"/g; s/DebugMode="false"/DebugMode="true"/g' "$CFG"
+fi
+
+# Launch macOS SOMA with unified user profile
+export HOME="$USB/PortableData/Mac"
+open -W "$USB/SOMA_Mac/SOMA.app" --args -user PortableUser
+
+# Sync updated saves back to shared folder after exit
+cp -R "$MAC_SAVE/"* "$SHARED/" 2>/dev/null
